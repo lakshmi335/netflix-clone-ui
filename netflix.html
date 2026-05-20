@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Netflix Clone - Forced Large Navigation</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & SYSTEM VARIABLES
+       ========================================================================== */
+    :root {
+      /* Brand Colors */
+      --color-brand: #E50914;
+      --color-brand-hover: #B81D24;
+      --color-bg-base: #141414;
+      --color-bg-card: #181818;
+      --color-text-main: #FFFFFF;
+      --color-text-muted: #A3A3A3;
+      --color-text-accent: #46D369;
+      
+      /* Profile Switcher Tokens */
+      --profile-accent: var(--color-brand);
+      --profile-avatar: url('https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png');
+
+      /* Upscaled Spacing Scale */
+      --space-xs: 0.4rem;
+      --space-sm: 0.8rem;
+      --space-md: 1.5rem;
+      --space-lg: 2.2rem;
+      --space-xl: 4rem;
+      
+      /* Structural Heights */
+      --nav-height: 110px; /* Tall header to easily hold large options text */
+      --billboard-height: 85vh;
+      
+      /* Animation & Layering Scales */
+      --bezier-fast: cubic-bezier(0.5, 0, 0.1, 1);
+      --bezier-card: cubic-bezier(0.25, 1, 0.5, 1);
+      --z-base: 1;
+      --z-navbar: 100;
+      --z-dropdown: 110;
+      --z-hover-card: 200;
+      --z-intro: 999;
+    }
+
+    #profile-toggle:checked ~ * {
+      --profile-accent: #00A8E8;
+      --profile-avatar: url('https://wallpapers.com/images/hd/netflix-profile-pictures-1000-x-1000-v71399zk770766be.jpg');
+    }
+    
+    #profile-toggle:checked ~ .app-container .movie-row--adult-only {
+      display: none;
+    }
+
+    /* ==========================================================================
+       2. BASE RESET & PERFORMANCE OPTIMIZATIONS
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      background-color: var(--color-bg-base);
+      color: var(--color-text-main);
+      font-size: 16px; 
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    img, video {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .state-trigger {
+      position: absolute;
+      top: -9999px;
+      left: -9999px;
+      visibility: hidden;
+    }
+
+    /* ==========================================================================
+       3. CINEMATIC NETFLIX LOGO INTRO ANIMATION
+       ========================================================================== */
+    .intro-curtain {
+      position: fixed;
+      top: 5;
+      left: 5;
+      width: 100vw;
+      height: 100vh;
+      background-color: #000000;
+      z-index: var(--z-intro);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      animation: fadeOutCurtain 1.5s var(--bezier-fast) 3.5s forwards;
+    }
+
+    .intro-logo {
+      width: 300px;
+      height: 100px;
+      position: relative;
+      overflow: hidden;
+      transform: scale(0.6);
+      animation: zoomLogo 3.2s var(--bezier-fast) forwards;
+    }
+
+    .intro-logo__stripe {
+      position: absolute;
+      bottom: 0;
+      width: 60px;
+      height: 100%;
+      background: var(--color-brand);
+      transform-origin: bottom;
+      opacity: 0;
+    }
+
+    .intro-logo__stripe--1 {
+      left: 60px;
+      animation: growStripe 0.4s ease-out 0.2s forwards;
+      box-shadow: 0 0 30px rgba(0,0,0,0.8);
+      z-index: 2;
+    }
+
+    .intro-logo__stripe--2 {
+      left: 520px;
+      transform: skewX(22deg);
+      background: #B81D24;
+      animation: growStripe 0.4s ease-out 0.6s forwards;
+      z-index: 3;
+      box-shadow: 0 0 20px rgba(0,0,0,0.6);
+    }
+
+    .intro-logo__stripe--3 {
+      left: 178px;
+      animation: growStripe 0.4s ease-out 1s forwards;
+      z-index: 1;
+    }
+
+    @keyframes growStripe {
+      0% { transform: scaleY(0) skewX(var(--skew, 0deg)); opacity: 0; }
+      100% { transform: scaleY(1) skewX(var(--skew, 0deg)); opacity: 1; }
+    }
+    
+    .intro-logo__stripe--2 { --skew: 22deg; }
+
+    @keyframes zoomLogo {
+      0% { transform: scale(0.6); filter: blur(0px); }
+      70% { transform: scale(1.1); filter: blur(0px); opacity: 1; }
+      100% { transform: scale(4.5); filter: blur(10px); opacity: 0; }
+    }
+
+    @keyframes fadeOutCurtain {
+      to { opacity: 0; visibility: hidden; }
+    }
+
+    /* ==========================================================================
+       4. NAVIGATION BAR (FORCED OVERSIZED TEXT LINKS)
+       ========================================================================== */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: var(--nav-height);
+      background-image: linear-gradient(to bottom, rgba(0,0,0,0.95) 30% , rgba(0,0,0,0));
+      background-color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4%;
+      z-index: var(--z-navbar);
+      transition: background-color 0.5s ease;
+    }
+
+    .navbar:hover {
+      background-color: var(--color-bg-base);
+    }
+
+    .navbar__left {
+      display: flex;
+      align-items: center;
+      gap: 3rem; /* Expanded structural gap away from the logo */
+    }
+
+    .navbar__right {
+      display: flex;
+      align-items: center;
+    }
+
+    .navbar__logo {
+      color: var(--color-brand);
+      font-size: 100px; /* Upgraded size of the main logo */
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .navbar__nav-links {
+      display: flex;
+      list-style: none;
+      gap: 5rem; /* Massive structural gap between text links */
+    }
+
+    /* SPECIFIC FORCE COMPILER TO PREVENT CHILD INHERITANCE CLIPPING */
+    .navbar__link-item a {
+      color: #E5E5E5 !important;
+      text-decoration: none !important;
+      font-size: 66px !important; /* MASSIVE FONT SIZE UPGRADE */
+      font-weight: 700 !important; /* Thick emphasis weight configuration */
+      display: inline-block !important;
+      transition: color 0.2s ease, transform 0.2s ease !important;
+    }
+
+    .navbar__link-item a:hover { 
+      color: #FFFFFF !important; 
+      transform: scale(1.08) !important;
+    }
+    
+    .navbar__link-item--active a { 
+      color: var(--color-text-main) !important; 
+      border-bottom: 3px solid var(--color-brand); /* Gives an active bar visibility under large links */
+      padding-bottom: 4px;
+    }
+
+    .navbar__dropdown-wrapper {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .navbar__dropdown-trigger {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .navbar__avatar {
+      width: 150px; /* Bumped up slightly more to maintain layout parity */
+      height: 150px;
+      border-radius: 6px;
+      background-image: var(--profile-avatar);
+      background-size: cover;
+      border: 3px solid transparent;
+      transition: border-color 0.2s, background-image 0.3s ease;
+    }
+
+    .navbar__dropdown-wrapper:hover .navbar__avatar {
+      border-color: var(--color-text-main);
+    }
+
+    .navbar__caret {
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 8px solid var(--color-text-main);
+      transition: transform 0.3s var(--bezier-fast);
+    }
+
+    .navbar__dropdown-menu {
+      position: absolute;
+      top: calc(var(--nav-height) - 50px);
+      right: 0;
+      background-color: rgba(0, 0, 0, 0.98);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: var(--space-md);
+      min-width: 260px; 
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      border-radius: 4px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      transition: opacity 0.3s var(--bezier-fast), transform 0.3s var(--bezier-fast), visibility 0.3s;
+    }
+
+    .navbar__dropdown-wrapper:hover .navbar__dropdown-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .navbar__dropdown-wrapper:hover .navbar__caret { transform: rotate(180deg); }
+
+    .navbar__dropdown-item {
+      color: var(--color-text-main);
+      text-decoration: none;
+      font-size: 50px; 
+      width: 50px;
+      padding: var(--space-xs) 0;
+      display: block;
+    }
+
+    /* ==========================================================================
+       5. HERO BILLBOARD COMPONENT
+       ========================================================================== */
+    .billboard {
+      position: relative;
+      width: 100vw;
+      height: var(--billboard-height);
+      background-color: #000;
+      overflow: hidden;
+    }
+
+    .billboard__video-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: var(--z-base);
+    }
+
+    .billboard__video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .billboard__vignette {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(to bottom, rgba(20,20,20,0.5) 0%, rgba(20,20,20,0) 50%, rgba(20,20,20,1) 100%),
+                  linear-gradient(to right, rgba(20,20,20,0.9) 0%, rgba(20,20,20,0) 50%);
+      z-index: 2;
+    }
+
+    .billboard__content {
+      position: absolute;
+      bottom: 20%;
+      left: 4%;
+      max-width: 50%;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .billboard__title {
+      font-size: clamp(5rem, 7vw, 8.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      text-shadow: 2px 2px 10px rgba(0,0,0,0.9);
+    }
+
+    .billboard__description {
+      font-size: clamp(4.2rem, 3.5vw, 2.9rem);
+      line-height: 1.45;
+      text-shadow: 1px 1px 5px rgba(0,0,0,0.9);
+      color: #FFFFFF;
+    }
+
+    .billboard__actions {
+      display: flex;
+      gap: var(--space-md);
+      margin-top: var(--space-sm);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-md);
+      padding: 1.2rem 3.4rem;  
+      font-size: 3.5rem;       
+      font-weight: 800;        
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      transition: background-color 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover {
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+      transform: translateY(-2px);
+    }
+
+    .btn:active { transform: scale(0.96) translateY(0); }
+
+    .btn--primary { background-color: var(--color-text-main); color: #000000; }
+    .btn--primary:hover { background-color: rgba(255,255,255,0.9); }
+
+    .btn--secondary { background-color: rgba(109, 109, 110, 0.85); color: var(--color-text-main); }
+    .btn--secondary:hover { background-color: rgba(109, 109, 110, 0.55); }
+
+    .btn__icon { font-size: 1.9rem; }
+
+    /* ==========================================================================
+       6. MOVIE TRACK SCALES
+       ========================================================================== */
+    .main-layout {
+      position: relative;
+      margin-top: -4%;
+      z-index: 10;
+      padding-bottom: var(--space-xl);
+      background: linear-gradient(to bottom, rgba(20,20,20,0) 0%, rgba(20,20,20,1) 60px);
+    }
+
+    .movie-row {
+      padding: 0 4% var(--space-lg) 4%;
+      content-visibility: auto;
+    }
+
+    .movie-row__title {
+      font-size: 4.6rem;
+      color: #E5E5E5;
+      font-weight: 700;
+      margin-bottom: var(--space-sm);
+    }
+
+    .movie-row__track {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: calc((100vw - 8% - (5 * var(--space-md))) / 6); 
+      gap: var(--space-md);
+      overflow-x: auto;
+      overflow-y: visible;
+      padding: var(--space-md) 0;
+      scrollbar-width: thin;
+    }
+
+    .movie-row__track::-webkit-scrollbar { height: 6px; }
+    .movie-row__track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 4px; }
+/* ==========================================================================
+   CLICKABLE MOVIE DETAILS WINDOW (MODAL CSS)
+   ========================================================================== */
+.details-modal {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background-color: rgba(0, 0, 0, 0.85);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000; /* High index to cover navigation bars */
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease-in-out;
+}
+
+/* Class added by JavaScript to open the modal */
+.details-modal--active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.details-modal__content {
+  background-color: #181818;
+  width: 90%;
+  max-width: 750px;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.details-modal__close-btn {
+  position: absolute;
+  top: 15px; right: 20px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  border: none;
+  font-size: 30px;
+  width: 40px; height: 60px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.details-modal__banner {
+  position: relative;
+  height: 350px;
+}
+
+.details-modal__banner img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+
+.details-modal__banner h2 {
+  position: absolute;
+  bottom: 20px; left: 30px;
+  font-size: 2.5rem;
+  font-weight: 800;
+  text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+}
+
+.details-modal__info {
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.details-modal__meta {
+  display: flex;
+  gap: 15px;
+  font-weight: 700;
+}
+/* ==========================================================================
+   ENLARGED TRACK ROW SCROLLBAR OVERRIDE
+   ========================================================================== */
+
+/* 1. Target the main scrollbar height (for horizontal scrollbars) */
+.movie-row__track::-webkit-scrollbar {
+  height: 50px !important; /* Increased from 6px to 12px to make it twice as thick */
+}
+
+/* 2. Style the draggable progress bar thumb inside the track */
+.movie-row__track::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.4) !important; /* Brighter opacity so it's clearly visible */
+  border-radius: 8px !important;                   /* Keeps the pill shape smooth */
+  border: 2px solid #141414 !important;            /* Adds a dark gap around the thumb to look clean */
+}
+
+/* 3. Add a hover effect to make the scrollbar light up when the mouse touches it */
+.movie-row__track::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 9, 20, 1) !important; /* Turns classic Netflix Red on hover */
+  cursor: pointer !important;
+}
+
+/* 4. Optional: Style the background track line behind the draggable thumb */
+.movie-row__track::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05) !important; /* Subtle dark track line guide */
+  border-radius: 8px !important;
+}
+    /* ==========================================================================
+       7. THE HOVER POP COMPONENT
+       ========================================================================== */
+    .movie-card {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background-color: var(--color-bg-card);
+      border-radius: 4px;
+      cursor: pointer;
+      transform-origin: center center;
+      transition: transform 0.4s var(--bezier-card), box-shadow 0.4s var(--bezier-card);
+      z-index: var(--z-base);
+      will-change: transform;
+    }
+
+    .movie-card__thumbnail {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .movie-card__detail-pane {
+      position: absolute;
+      top: 98%;
+      left: 0;
+      width: 100%;
+      background-color: var(--color-bg-card);
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+      padding: var(--space-md);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      opacity: 0;
+      visibility: hidden;
+      transform: scaleY(0.8);
+      transform-origin: top;
+      transition: opacity 0.3s var(--bezier-card), transform 0.3s var(--bezier-card);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .movie-card:hover {
+      transform: scale(1.5); 
+      box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+      z-index: var(--z-hover-card);
+      transition-delay: 0.3s;
+    }
+
+    .movie-card:hover .movie-card__detail-pane {
+      opacity: 1;
+      visibility: visible;
+      transform: scaleY(1);
+      transition-delay: 0.3s;
+    }
+
+    .movie-card__actions { display: flex; justify-content: space-between; align-items: center; }
+    .movie-card__btn-group { display: flex; gap: var(--space-xs); }
+
+    .movie-card__icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 50%;
+      background-color: rgba(30, 30, 30, 0.6);
+      color: var(--color-text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+      cursor: pointer;
+    }
+
+    .movie-card__icon-btn--play { background-color: var(--color-text-main); color: #000; border: none; }
+    .movie-card__meta { display: flex; align-items: center; gap: var(--space-sm); font-size: 3.85rem; font-weight: 700; }
+    .movie-card__match { color: var(--color-text-accent); }
+    .movie-card__badge { border: 1px solid rgba(255,255,255,0.4); padding: 0 5px; font-size: 3.75rem; border-radius: 2px; }
+    .movie-card__genres { display: flex; flex-wrap: wrap; gap: var(--space-xs); font-size: 3.8rem; color: #BCBCBC; }
+    .movie-card__genre-item:not(:last-child)::after { content: '•'; margin-left: var(--space-xs); color: var(--color-text-muted); }
+
+    /* ==========================================================================
+       8. MAXIMUM CONTRAST & ENLARGED ACCORDION FAQ SECTION
+       ========================================================================== */
+    .faq {
+      padding: var(--space-xl) 4%;
+      max-width: 2150px; 
+      margin: 0 auto;
+    }
+
+    .faq__title {
+      font-size: 5.2rem; 
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: var(--space-lg);
+    }
+
+    .faq__accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .faq__item {
+      background-color: #2D2D2D;
+      display: block;
+    }
+
+    .faq__summary {
+      padding: var(--space-lg) var(--space-lg);
+      font-size: 3.65rem; 
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+      transition: background-color 0.2s ease;
+    }
+    
+    .faq__summary::-webkit-details-marker { display: none; }
+    .faq__summary:hover { background-color: #414141; }
+    .faq__icon { font-size: 3.6rem; font-weight: 300; transition: transform 0.2s ease; }
+
+    .faq__content {
+      padding: var(--space-lg);
+      border-top: 3px solid #141414;
+      font-size: 1.55rem; 
+      line-height: 1.65;
+      color: var(--color-text-main);
+      background-color: #2D2D2D;
+    }
+
+    .faq__item[open] .faq__icon { transform: rotate(45deg); }
+
+    /* ==========================================================================
+       9. ENLARGED EXTRA-READABLE FOOTER
+       ========================================================================== */
+    .footer {
+      max-width: 2150px;
+      margin: var(--space-xl) auto 0 auto;
+      padding: 0 4% var(--space-xl) 4%;
+      color: var(--color-text-muted);
+      font-size: 3.15rem; 
+    }
+
+    .footer__contact { 
+      margin-bottom: var(--space-lg); 
+      font-size: 5.3rem; 
+      font-weight: 600;
+    }
+    .footer__contact a { color: var(--color-text-muted); text-decoration: none; }
+    .footer__contact a:hover { text-decoration: underline; }
+
+    .footer__links {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--space-md);
+      list-style: none;
+      margin-bottom: var(--space-lg);
+    }
+
+    .footer__link-item a { 
+      color: var(--color-text-muted); 
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+    .footer__link-item a:hover { 
+      color: var(--color-text-main); 
+      text-decoration: underline; 
+    }
+    .footer__market { 
+      font-size: 4rem; 
+      margin-top: var(--space-md); 
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="intro-curtain">
+    <div class="intro-logo">
+      <div class="intro-logo__stripe intro-logo__stripe--1"></div>
+      <div class="intro-logo__stripe intro-logo__stripe--2"></div>
+      <div class="intro-logo__stripe intro-logo__stripe--3"></div>
+    </div>
+  </div>
+
+  <input type="checkbox" id="profile-toggle" class="state-trigger">
+
+  <div class="app-container">
+
+    <header class="navbar">
+      <div class="navbar__left">
+        <a href="#" class="navbar__logo">Netflix</a>
+        <ul class="navbar__nav-links">
+          <li class="navbar__link-item navbar__link-item--active"><a href="#">Home</a></li>
+          <li class="navbar__link-item"><a href="#">TV Shows</a></li>
+          <li class="navbar__link-item"><a href="#">Movies</a></li>
+          <li class="navbar__link-item"><a href="#">New & Popular</a></li>
+          <li class="navbar__link-item"><a href="#">My List</a></li>
+        </ul>
+      </div>
+      
+      <div class="navbar__right">
+        <div class="navbar__dropdown-wrapper">
+          <div class="navbar__dropdown-trigger">
+            <div class="navbar__avatar"></div>
+            <span class="navbar__caret"></span>
+          </div>
+          <div class="navbar__dropdown-menu">
+            <label for="profile-toggle" class="navbar__dropdown-item">Switch Profile View</label>
+            <a class="navbar__dropdown-item" href="#">Account Settings</a>
+            <a class="navbar__dropdown-item" href="#">Help Center</a>
+            <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.1); margin: 6px 0;">
+            <a class="navbar__dropdown-item" href="#">Sign out of Netflix</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="billboard">
+      <div class="billboard__video-container">
+        <video class="billboard__video" autoplay muted loop playsinline poster="https://images.unsplash.com/photo-1616469829581-73993eb86b02?q=80&w=1470&auto=format&fit=crop">
+          <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="billboard__vignette"></div>
+      <div class="billboard__content">
+        <h1 class="billboard__title">Big Buck Bunny</h1>
+        <p class="billboard__description">A large and lovable rabbit deals with bullying forest creatures in this beautifully rendered high-fidelity adventure. Experience the classic open-source epic story.</p>
+        <div class="billboard__actions">
+          <button class="btn btn--primary">
+            <span class="btn__icon">►</span> Play
+          </button>
+          <button class="btn btn--secondary">
+            <span class="btn__icon">ⓘ</span> More Info
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <main class="main-layout">
+      
+      <section class="movie-row">
+        <h2 class="movie-row__title">Trending Now</h2>
+        <div class="movie-row__track">
+          
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__actions">
+                <div class="movie-card__btn-group">
+                  <button class="movie-card__icon-btn movie-card__icon-btn--play">►</button>
+                  <button class="movie-card__icon-btn">+</button>
+                </div>
+              </div>
+              <div class="movie-card__meta">
+                <span class="movie-card__match">98% Match</span>
+                <span class="movie-card__badge">PG-13</span>
+                <span>1h 45m</span>
+              </div>
+              <div class="movie-card__genres">
+                <span class="movie-card__genre-item">Sci-Fi</span>
+                <span class="movie-card__genre-item">Action</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1485846234645-a62644f84728?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__actions">
+                <div class="movie-card__btn-group">
+                  <button class="movie-card__icon-btn movie-card__icon-btn--play">►</button>
+                  <button class="movie-card__icon-btn">+</button>
+                </div>
+              </div>
+              <div class="movie-card__meta">
+                <span class="movie-card__match">95% Match</span>
+                <span class="movie-card__badge">16+</span>
+                <span>2h 10m</span>
+              </div>
+              <div class="movie-card__genres">
+                <span class="movie-card__genre-item">Drama</span>
+                <span class="movie-card__genre-item">Cinema</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1440404653325-ab127d49abc1?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__meta">
+                <span class="movie-card__match">92% Match</span>
+                <span>1h 55m</span>
+              </div>
+              <div class="movie-card__genres"><span class="movie-card__genre-item">Retro</span></div>
+            </div>
+          </div>
+
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__meta">
+                <span class="movie-card__match">88% Match</span>
+                <span>2h 05m</span>
+              </div>
+              <div class="movie-card__genres"><span class="movie-card__genre-item">Adventure</span></div>
+            </div>
+          </div>
+
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__meta"><span class="movie-card__match">94% Match</span></div>
+              <div class="movie-card__genres"><span class="movie-card__genre-item">Thriller</span></div>
+            </div>
+          </div>
+
+          <div class="movie-card">
+            <img class="movie-card__thumbnail" src="https://images.unsplash.com/photo-1509198397868-475647b2a1e5?q=80&w=600&auto=format&fit=crop" alt="Movie">
+            <div class="movie-card__detail-pane">
+              <div class="movie-card__meta"><span class="movie-card__match">91% Match</span></div>
+              <div class="movie-card__genres"><span class="movie-card__genre-item">Sci-Fi Epic</span></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="faq">
+        <h2 class="faq__title">Frequently Asked Questions</h2>
+        <div class="faq__accordion">
+          
+          <details class="faq__item">
+            <summary class="faq__summary">What is Netflix? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              Netflix is a streaming service that offers a wide variety of award-winning TV shows, movies, anime, documentaries, and more on thousands of internet-connected devices.
+            </div>
+          </details>
+
+          <details class="faq__item">
+            <summary class="faq__summary">How much does Netflix cost? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              Watch Netflix on your smartphone, tablet, Smart TV, laptop, or streaming device, all for one fixed monthly fee. Plans range from basic variants to premium layouts. No extra costs, no contracts.
+            </div>
+          </details>
+
+          <details class="faq__item">
+            <summary class="faq__summary">Where can I watch? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              Watch anywhere, anytime. Sign in with your Netflix account to watch instantly on the web at netflix.com from your personal computer or on any internet-connected device that offers the Netflix app.
+            </div>
+          </details>
+
+          <details class="faq__item">
+            <summary class="faq__summary">How do I cancel? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              Netflix is flexible. There are no pesky contracts and no commitments. You can easily cancel your account online in two clicks. There are no cancellation fees – start or stop your account anytime.
+            </div>
+          </details>
+
+          <details class="faq__item">
+            <summary class="faq__summary">What can I watch on Netflix? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              Netflix has an extensive library of feature films, documentaries, TV shows, anime, award-winning Netflix originals, and more. Watch as much as you want, anytime you want.
+            </div>
+          </details>
+
+          <details class="faq__item">
+            <summary class="faq__summary">Is Netflix good for kids? <span class="faq__icon">+</span></summary>
+            <div class="faq__content">
+              The Netflix Kids experience is included in your membership to give parents control while kids enjoy family-friendly TV shows and movies in their own dedicated space.
+            </div>
+          </details>
+
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p class="footer__contact"><a href="#">Questions? Call 1-800-892-0000</a></p>
+        <ul class="footer__links">
+          <li class="footer__link-item"><a href="#">FAQ</a></li>
+          <li class="footer__link-item"><a href="#">Help Center</a></li>
+          <li class="footer__link-item"><a href="#">Account</a></li>
+          <li class="footer__link-item"><a href="#">Media Center</a></li>
+          <li class="footer__link-item"><a href="#">Investor Relations</a></li>
+          <li class="footer__link-item"><a href="#">Jobs</a></li>
+          <li class="footer__link-item"><a href="#">Terms of Use</a></li>
+          <li class="footer__link-item"><a href="#">Privacy Options</a></li>
+        </ul>
+        <p class="footer__market">Netflix Global Simulation Markets — Hardcoded Forced Inline Style Engine</p>
+      </footer>
+
+    </main>
+  </div>
+
+</body>
+</html>
